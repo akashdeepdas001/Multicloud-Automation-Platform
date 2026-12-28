@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-Cloud Platform</title>
+<style>
+ body{font:14px system-ui,sans-serif;margin:0;padding:20px;max-width:1000px;margin:auto;color:#1c2733}
+ form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0}
+ input,select,button{padding:7px;font:inherit}
+ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
+ .wrap{overflow-x:auto}#msg{color:#b00020;white-space:pre-wrap}
+</style></head><body>
+<h1>Multi-Cloud Automation Platform</h1>
+<p>Mode: <b id="mode">…</b></p>
+<input id="key" type="password" placeholder="API key"> <button id="load">Sign in</button>
+<p id="msg"></p>
+<form id="f">
+ <input name="name" placeholder="name (web-app)" required>
+ <select name="cloud"><option>aws</option><option>azure</option><option>openstack</option></select>
+ <input name="region" placeholder="region (ap-south-1)" required>
+ <select name="environment"><option>dev</option><option>staging</option><option>prod</option></select>
+ <select name="size"><option>small</option><option>medium</option><option>large</option></select>
+ <input name="vm_count" type="number" value="1" min="1">
+ <input name="owner" placeholder="owner" required>
+ <input name="ssh_public_key" placeholder="ssh-ed25519 AAAA..." required>
+ <button>Request</button>
+</form>
+<div class="wrap"><table><thead><tr><th>Name</th><th>Cloud</th><th>Env</th><th>$/mo*</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>*Illustrative estimate, not live pricing.</p>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,method='GET',body){
+  const r=await fetch(path,{method,headers:{'X-API-Key':$('key').value,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const j=await r.json();
+  if(!r.ok) throw new Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail,null,1));
+  return j;
+}
+async function act(fn){ $('msg').textContent=''; try{await fn(); await refresh()}catch(e){$('msg').textContent=e.message} }
+async function refresh(){
+  const list=await api('/api/deployments');
+  $('rows').replaceChildren(...list.map(d=>{
+    const tr=document.createElement('tr');
+    for(const v of [d.spec.name,d.spec.cloud,d.spec.environment,d.cost,d.status]){
+      const td=document.createElement('td'); td.textContent=v; tr.append(td);
+    }
+    tr.lastChild.title=d.log;
+    const td=document.createElement('td');
+    for(const a of ['approve','apply','destroy']){
+      const b=document.createElement('button'); b.textContent=a;
+      b.onclick=()=>act(()=>api(`/api/deployments/${d.id}/${a}`,'POST')); td.append(b);
+    }
+    tr.append(td); return tr;
+  }));
+}
+$('load').onclick=()=>act(async()=>{});
+$('f').onsubmit=e=>{e.preventDefault(); const b=Object.fromEntries(new FormData(e.target)); b.vm_count=+b.vm_count; act(()=>api('/api/deployments','POST',b))};
+fetch('/health').then(r=>r.json()).then(h=>$('mode').textContent=h.mode);
+setInterval(()=>{if($('key').value) refresh().catch(()=>{})},3000);
+</script></body></html>

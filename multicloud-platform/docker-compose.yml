@@ -1,0 +1,10 @@
+services:
+  platform:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      API_KEYS: ${API_KEYS:?set API_KEYS in .env}
+      EXECUTION_MODE: ${EXECUTION_MODE:-simulate}
+    volumes: ["platform-data:/srv/data"]
+volumes:
+  platform-data:
